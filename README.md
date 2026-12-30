@@ -7,6 +7,8 @@
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
+**▶ Live demo: https://yahyav45.github.io/shiftmate/** — use it right in your browser, no install. Your data stays in your browser.
+
 Working rotating shifts makes two things hard: knowing what shift you are on next week, and noticing how little you have actually slept. ShiftMate solves both — generate your roster from a repeating pattern, log your sleep, and see your average sleep and sleep debt at a glance.
 
 Built with **Python 3 standard library only** (`http.server` + `sqlite3`). No `pip install`, no database server, no build step — clone and run.
