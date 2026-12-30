@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShiftMate — Shift Planner &amp; Sleep Tracker</title>
+<meta name="description" content="Rotational shift planner + sleep tracker for people who work nights. Runs entirely in your browser.">
+<style>
+:root{
+  --bg:#0f1220;--panel:#1a1e33;--panel-2:#222842;--text:#eef0ff;--muted:#9aa3c7;
+  --accent:#7c8cff;--accent-2:#38d9c0;--danger:#ff7a90;--border:#2e3560;--radius:14px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1000px 500px at 80% -10%,#2a2f5c,var(--bg));color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5;min-height:100vh}
+header,main,footer{max-width:1080px;margin:0 auto;padding:1rem 1.25rem}
+header h1{margin:1rem 0 0;font-size:2.2rem}
+header p,footer,.hint{color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.9rem}
+.card,.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:1rem}
+.card .label{display:block;color:var(--muted);font-size:.85rem}
+.card strong{font-size:1.25rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:.9rem;margin:1rem 0}
+.panel{margin-bottom:1rem}
+.panel h2{margin-top:0;font-size:1.1rem}
+label{display:block;margin:.6rem 0;color:var(--muted);font-size:.9rem}
+label.check{display:flex;gap:.5rem;align-items:center}
+input,select{width:100%;margin-top:.25rem;padding:.55rem .7rem;border-radius:9px;border:1px solid var(--border);
+  background:var(--panel-2);color:var(--text);color-scheme:dark;font:inherit}
+label.check input{width:auto}
+button{display:inline-block;margin-top:.6rem;padding:.55rem 1rem;border:0;border-radius:9px;background:var(--accent);
+  color:#fff;font-weight:600;cursor:pointer;font-size:.95rem;font-family:inherit}
+button:hover{background:#93a2ff}
+button.secondary{background:var(--panel-2);border:1px solid var(--border);margin:0 0 0 .5rem}
+.row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:520px}
+th,td{text-align:left;padding:.5rem .6rem;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font-weight:600}
+.badge{padding:.15rem .55rem;border-radius:999px;font-size:.8rem;font-weight:700;text-transform:capitalize}
+.badge.morning{background:#4a3a12;color:#ffd97a}
+.badge.evening{background:#3d2554;color:#d3a6ff}
+.badge.night{background:#1d2c5c;color:#9db8ff}
+.badge.off{background:#173d36;color:var(--accent-2)}
+.delete{background:transparent;color:var(--danger);margin:0;padding:.2rem .5rem}
+.delete:hover{background:transparent;text-decoration:underline}
+#message{min-height:1.5rem;color:var(--accent-2)}
+#message.error{color:var(--danger)}
+.notice{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+  padding:.7rem 1rem;margin-bottom:1rem;color:var(--muted);font-size:.9rem}
+.notice button{margin:0}
+footer{text-align:center;font-size:.85rem;padding-bottom:2rem}
+footer a{color:var(--accent)}
+@media (max-width:560px){
+  header h1{font-size:1.8rem}
+  .cards{grid-template-columns:1fr 1fr}
+  .card.wide{grid-column:1/-1}
+  table{min-width:460px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌙 ShiftMate</h1>
+  <p>Rotational shift planner + sleep tracker for people who work nights.</p>
+</header>
+
+<main>
+  <div class="notice">
+    <span>🔒 Your data is stored only in this browser (localStorage) — nothing is uploaded anywhere. Demo data is loaded the first time so you can try it out.</span>
+    <button type="button" class="secondary" id="reset-demo">Reset demo data</button>
+  </div>
+
+  <section class="cards" aria-label="Statistics">
+    <div class="card"><span class="label">Next shift</span><strong id="stat-next">—</strong></div>
+    <div class="card"><span class="label">Night shifts this month</span><strong id="stat-nights">—</strong></div>
+    <div class="card"><span class="label">Avg sleep (7 days)</span><strong id="stat-sleep">—</strong></div>
+    <div class="card"><span class="label">Sleep debt (vs 8h)</span><strong id="stat-debt">—</strong></div>
+    <div class="card wide"><span class="label">This month by type</span><strong id="stat-counts">—</strong></div>
+  </section>
+
+  <p id="message" role="status"></p>
+
+  <section class="grid">
+    <form id="shift-form" class="panel">
+      <h2>Add a shift</h2>
+      <label>Date <input type="date" name="date" required></label>
+      <label>Type
+        <select name="shift_type">
+          <option value="morning">Morning (06:00–14:00)</option>
+          <option value="evening">Evening (14:00–22:00)</option>
+          <option value="night">Night (22:00–06:00)</option>
+          <option value="off">Off</option>
+        </select>
+      </label>
+      <label>Start <input type="time" name="start_time"></label>
+      <label>End <input type="time" name="end_time"></label>
+      <label>Notes <input type="text" name="notes" maxlength="500" placeholder="Optional"></label>
+      <button type="submit">Add shift</button>
+      <p class="hint">Leave start/end blank to use the default times for the type.</p>
+    </form>
+
+    <form id="rotation-form" class="panel">
+      <h2>Generate rotation</h2>
+      <label>Pattern <input type="text" name="pattern" value="2M-2E-2N-2Off" required></label>
+      <label>Start date <input type="date" name="start_date" required></label>
+      <label>Weeks <input type="number" name="weeks" value="4" min="1" max="52" required></label>
+      <label class="check"><input type="checkbox" name="replace_existing"> Replace shifts in range</label>
+      <button type="submit">Generate</button>
+      <p class="hint">M = morning, E = evening, N = night, Off = day off.</p>
+    </form>
+
+    <form id="sleep-form" class="panel">
+      <h2>Log sleep</h2>
+      <label>Fell asleep <input type="datetime-local" name="start_datetime" required></label>
+      <label>Woke up <input type="datetime-local" name="end_datetime" required></label>
+      <label>Notes <input type="text" name="notes" maxlength="500" placeholder="Optional"></label>
+      <button type="submit">Log sleep</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="row">
+      <h2>Shifts</h2>
+      <div>
+        <button type="button" class="secondary" id="export-ics">Export .ics</button>
+        <button type="button" class="secondary" id="export-csv">Export CSV</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Type</th><th>Time</th><th>Notes</th><th></th></tr></thead>
+        <tbody id="shifts-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Recent sleep</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Fell asleep</th><th>Woke up</th><th>Duration</th><th>Notes</th><th></th></tr></thead>
+        <tbody id="sleep-body"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>ShiftMate · runs 100% in your browser · <a href="https://github.com/Yahyav45/shiftmate">Source on GitHub</a> · MIT</footer>
+
+<script>
+"use strict";
+
+/* ShiftMate — browser-only edition.
+   Same behaviour as the Python app in this repo, but all data lives in
+   localStorage on the visitor's own device. No server, no account. */
+
+var STORAGE_KEY = "shiftmate-v1";
+var SHIFT_TYPES = ["morning", "evening", "night", "off"];
+var DEFAULT_TIMES = {
+  morning: ["06:00", "14:00"],
+  evening: ["14:00", "22:00"],
+  night: ["22:00", "06:00"],   // ends the next calendar day
+  off: [null, null]
+};
+var SLEEP_TARGET_HOURS = 8;
+
+/* ---------------------------------------------------------- date helpers */
+// Dates are handled as local YYYY-MM-DD strings to avoid timezone drift.
+function pad(n) { return String(n).padStart(2, "0"); }
+function toISODate(d) {
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
+function parseISODate(text) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text || "").trim());
+  if (!m) return null;
+  var d = new Date(+m[1], +m[2] - 1, +m[3]);
+  // Reject overflow dates like 2026-02-31.
+  if (d.getFullYear() !== +m[1] || d.getMonth() !== +m[2] - 1 || d.getDate() !== +m[3]) return null;
+  return d;
+}
+function addDays(isoDate, days) {
+  var d = parseISODate(isoDate);
+  d.setDate(d.getDate() + days);
+  return toISODate(d);
+}
+function todayISO() { return toISODate(new Date()); }
+function round2(n) { return Math.round(n * 100) / 100; }
+
+/* ------------------------------------------------------------- validation */
+var TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+function timeToMinutes(value) {
+  var parts = value.split(":");
+  return (+parts[0]) * 60 + (+parts[1]);
+}
+
+function validateShift(input) {
+  if (!parseISODate(input.date)) throw new Error("Please pick a valid date.");
+  if (SHIFT_TYPES.indexOf(input.shift_type) === -1)
+    throw new Error("Shift type must be morning, evening, night or off.");
+  var notes = String(input.notes || "").trim();
+  if (notes.length > 500) throw new Error("Notes must be 500 characters or fewer.");
+  if (input.shift_type === "off")
+    return { date: input.date, shift_type: "off", start_time: null, end_time: null, notes: notes };
+  var defaults = DEFAULT_TIMES[input.shift_type];
+  var start = input.start_time || defaults[0];
+  var end = input.end_time || defaults[1];
+  if (!TIME_RE.test(start)) throw new Error("Start time must be in HH:MM (24-hour) format.");
+  if (!TIME_RE.test(end)) throw new Error("End time must be in HH:MM (24-hour) format.");
+  if (start === end) throw new Error("Start and end times cannot be the same.");
+  return { date: input.date, shift_type: input.shift_type, start_time: start, end_time: end, notes: notes };
+}
+
+function validateSleep(input) {
+  var start = new Date(input.start_datetime);
+  var end = new Date(input.end_datetime);
+  if (isNaN(start) || isNaN(end)) throw new Error("Please enter both sleep times.");
+  if (end <= start) throw new Error("Wake-up time must be after the time you fell asleep.");
+  var hours = (end - start) / 3600000;
+  if (hours > 24) throw new Error("A single sleep entry cannot exceed 24 hours.");
+  var notes = String(input.notes || "").trim();
+  if (notes.length > 500) throw new Error("Notes must be 500 characters or fewer.");
+  return { start_datetime: input.start_datetime, end_datetime: input.end_datetime, notes: notes };
+}
+
+/* --------------------------------------------------------------- rotation */
+var ALIASES = { m: "morning", morning: "morning", e: "evening", evening: "evening",
+                n: "night", night: "night", o: "off", off: "off" };
+
+function parsePattern(pattern) {
+  if (!pattern || !String(pattern).trim())
+    throw new Error("Pattern is required, e.g. '2M-2E-2N-2Off'.");
+  var tokens = String(pattern).trim().split(/[,\s-]+/).filter(Boolean);
+  var blocks = [], pendingCount = "";
+  tokens.forEach(function (token) {
+    if (/^\d+$/.test(token)) { pendingCount = token; return; }
+    blocks.push(pendingCount + token);
+    pendingCount = "";
+  });
+  if (pendingCount) throw new Error("Pattern ends with a count but no shift name.");
+  var cycle = [];
+  blocks.forEach(function (block) {
+    var m = /^(\d*)\s*[- ]?\s*([a-zA-Z]+)$/.exec(block);
+    if (!m) throw new Error("Could not parse pattern block: '" + block + "'.");
+    var shiftType = ALIASES[m[2].toLowerCase()];
+    if (!shiftType)
+      throw new Error("Unknown shift in pattern: '" + m[2] + "' (use M/morning, E/evening, N/night, Off/off).");
+    var count = m[1] ? parseInt(m[1], 10) : 1;
+    if (count < 1 || count > 31) throw new Error("Each pattern block count must be between 1 and 31.");
+    for (var i = 0; i < count; i++) cycle.push(shiftType);
+  });
+  if (!cycle.length) throw new Error("Pattern produced no shifts.");
+  if (cycle.length > 62) throw new Error("Pattern cycle is too long (max 62 days).");
+  return cycle;
+}
+
+function generateRotation(pattern, startDate, weeks) {
+  var cycle = parsePattern(pattern);
+  if (!parseISODate(startDate)) throw new Error("Please pick a valid start date.");
+  weeks = Number(weeks);
+  if (!Number.isInteger(weeks) || weeks < 1 || weeks > 52)
+    throw new Error("Weeks must be a whole number between 1 and 52.");
+  var shifts = [];
+  for (var offset = 0; offset < weeks * 7; offset++) {
+    var type = cycle[offset % cycle.length];
+    shifts.push({
+      date: addDays(startDate, offset),
+      shift_type: type,
+      start_time: DEFAULT_TIMES[type][0],
+      end_time: DEFAULT_TIMES[type][1],
+      notes: ""
+    });
+  }
+  return shifts;
+}
+
+/* ------------------------------------------------------------------ sleep */
+function sleepDurationHours(log) {
+  return round2((new Date(log.end_datetime) - new Date(log.start_datetime)) / 3600000);
+}
+
+function summariseSleep(logs, today) {
+  today = today || todayISO();
+  var windowStart = addDays(today, -6);  // today + previous 6 days
+  var durations = [];
+  logs.forEach(function (log) {
+    // A night's sleep "belongs" to the day you woke up.
+    var wakeDate = String(log.end_datetime).slice(0, 10);
+    if (wakeDate >= windowStart && wakeDate <= today) durations.push(sleepDurationHours(log));
+  });
+  var total = round2(durations.reduce(function (a, b) { return a + b; }, 0));
+  var debt = durations.reduce(function (a, d) { return a + (SLEEP_TARGET_HOURS - d); }, 0);
+  return {
+    entries: durations.length,
+    total_hours: total,
+    average_hours: durations.length ? round2(total / durations.length) : 0,
+    sleep_debt_hours: round2(Math.max(0, debt))
+  };
+}
+
+/* ------------------------------------------------------------------ stats */
+function dashboardStats(shifts, sleepLogs, today) {
+  today = today || todayISO();
+  var month = today.slice(0, 7);
+  var counts = { morning: 0, evening: 0, night: 0, off: 0 };
+  shifts.forEach(function (s) {
+    if (s.date.slice(0, 7) === month && counts.hasOwnProperty(s.shift_type)) counts[s.shift_type]++;
+  });
+  var upcoming = shifts
+    .filter(function (s) { return s.date >= today && s.shift_type !== "off"; })
+    .sort(function (a, b) {
+      return (a.date + (a.start_time || "")).localeCompare(b.date + (b.start_time || ""));
+    });
+  return {
+    month: month,
+    counts_by_type: counts,
+    night_shifts_this_month: counts.night,
+    next_shift: upcoming.length ? upcoming[0] : null,
+    sleep_last_7_days: summariseSleep(sleepLogs, today)
+  };
+}
+
+/* ---------------------------------------------------------------- exports */
+function icsEscape(text) {
+  return String(text).replace(/\\/g, "\\\\").replace(/;/g, "\\;")
+    .replace(/,/g, "\\,").replace(/\n/g, "\\n");
+}
+function icsStamp(date) {
+  return date.getUTCFullYear() + pad(date.getUTCMonth() + 1) + pad(date.getUTCDate()) +
+    "T" + pad(date.getUTCHours()) + pad(date.getUTCMinutes()) + pad(date.getUTCSeconds()) + "Z";
+}
+function shiftsToICS(shifts, now) {
+  var stamp = icsStamp(now || new Date());
+  var lines = ["BEGIN:VCALENDAR", "VERSION:2.0",
+    "PRODID:-//ShiftMate//Shift Planner//EN", "CALSCALE:GREGORIAN"];
+  shifts.forEach(function (s) {
+    if (s.shift_type === "off" || !s.start_time) return;  // off days are not events
+    var start = s.date.replace(/-/g, "") + "T" + s.start_time.replace(":", "") + "00";
+    var endDate = s.date;
+    if (timeToMinutes(s.end_time) <= timeToMinutes(s.start_time))
+      endDate = addDays(s.date, 1);  // night shift rolls past midnight
+    var end = endDate.replace(/-/g, "") + "T" + s.end_time.replace(":", "") + "00";
+    var title = s.shift_type.charAt(0).toUpperCase() + s.shift_type.slice(1) + " shift";
+    lines.push("BEGIN:VEVENT",
+      "UID:shiftmate-shift-" + (s.id != null ? s.id : s.date) + "@shiftmate",
+      "DTSTAMP:" + stamp, "DTSTART:" + start, "DTEND:" + end,
+      "SUMMARY:" + icsEscape(title));
+    if (s.notes) lines.push("DESCRIPTION:" + icsEscape(s.notes));
+    lines.push("END:VEVENT");
+  });
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n") + "\r\n";
+}
+
+function csvCell(value) {
+  var text = value == null ? "" : String(value);
+  return /[",\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+}
+function shiftsToCSV(shifts) {
+  var rows = [["id", "date", "shift_type", "start_time", "end_time", "notes"]];
+  shifts.forEach(function (s) {
+    rows.push([s.id, s.date, s.shift_type, s.start_time || "", s.end_time || "", s.notes || ""]);
+  });
+  return rows.map(function (r) { return r.map(csvCell).join(","); }).join("\r\n") + "\r\n";
+}
+
+/* ------------------------------------------------------------ demo / seed */
+function seedData(today) {
+  today = today || todayISO();
+  var shifts = generateRotation("2M-2E-2N-2Off", addDays(today, -3), 4);
+  var durations = [7.5, 7.0, 6.0, 5.5, 8.0, 7.25, 6.5];
+  var sleepLogs = durations.map(function (hours, i) {
+    var daysAgo = durations.length - 1 - i;
+    var wake = parseISODate(addDays(today, -daysAgo));
+    wake.setHours(7, 0, 0, 0);
+    var fellAsleep = new Date(wake.getTime() - hours * 3600000);
+    function localDT(d) {
+      return toISODate(d) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+    return { start_datetime: localDT(fellAsleep), end_datetime: localDT(wake), notes: "Demo data" };
+  });
+  return { shifts: shifts, sleepLogs: sleepLogs };
+}
+
+/* --------------------------------------------------------------- storage */
+function loadState(storage) {
+  try {
+    var raw = storage.getItem(STORAGE_KEY);
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.shifts) && Array.isArray(parsed.sleepLogs)) return parsed;
+    }
+  } catch (e) { /* corrupted storage falls through to a fresh seed */ }
+  var seeded = seedData();
+  seeded.nextId = 1;
+  seeded.shifts.forEach(function (s) { s.id = seeded.nextId++; });
+  seeded.sleepLogs.forEach(function (l) { l.id = seeded.nextId++; });
+  saveState(storage, seeded);
+  return seeded;
+}
+function saveState(storage, state) {
+  try { storage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* private mode etc. */ }
+}
+
+/* ------------------------------------------------------------ browser UI */
+if (typeof document !== "undefined") {
+  var $ = function (sel) { return document.querySelector(sel); };
+  var state = loadState(window.localStorage);
+
+  function esc(text) {
+    var div = document.createElement("div");
+    div.textContent = text == null ? "" : String(text);
+    return div.innerHTML;
+  }
+  function showMessage(text, isError) {
+    var el = $("#message");
+    el.textContent = text;
+    el.className = isError ? "error" : "";
+  }
+  function persist() { saveState(window.localStorage, state); }
+
+  function sortedShifts() {
+    return state.shifts.slice().sort(function (a, b) {
+      return (a.date + (a.start_time || "")).localeCompare(b.date + (b.start_time || "")) || a.id - b.id;
+    });
+  }
+
+  function refresh() {
+    var stats = dashboardStats(state.shifts, state.sleepLogs);
+    var next = stats.next_shift;
+    $("#stat-next").textContent = next
+      ? next.shift_type + " · " + next.date + (next.start_time ? " " + next.start_time : "")
+      : "None scheduled";
+    $("#stat-nights").textContent = stats.night_shifts_this_month;
+    var sleep = stats.sleep_last_7_days;
+    $("#stat-sleep").textContent = sleep.entries ? sleep.average_hours + " h" : "No logs yet";
+    $("#stat-debt").textContent = sleep.sleep_debt_hours + " h";
+    var c = stats.counts_by_type;
+    $("#stat-counts").textContent =
+      "Morning " + c.morning + " · Evening " + c.evening + " · Night " + c.night + " · Off " + c.off;
+
+    $("#shifts-body").innerHTML = sortedShifts().map(function (s) {
+      return "<tr><td>" + esc(s.date) + "</td>" +
+        '<td><span class="badge ' + esc(s.shift_type) + '">' + esc(s.shift_type) + "</span></td>" +
+        "<td>" + (s.start_time ? esc(s.start_time) + "–" + esc(s.end_time) : "—") + "</td>" +
+        "<td>" + esc(s.notes) + "</td>" +
+        '<td><button type="button" class="delete" data-delete-shift="' + s.id + '" title="Delete">✕</button></td></tr>';
+    }).join("") || '<tr><td colspan="5">No shifts yet — add one or generate a rotation.</td></tr>';
+
+    var logs = state.sleepLogs.slice().sort(function (a, b) {
+      return b.start_datetime.localeCompare(a.start_datetime);
+    }).slice(0, 50);
+    $("#sleep-body").innerHTML = logs.map(function (log) {
+      return "<tr><td>" + esc(log.start_datetime.replace("T", " ")) + "</td>" +
+        "<td>" + esc(log.end_datetime.replace("T", " ")) + "</td>" +
+        "<td>" + sleepDurationHours(log) + " h</td>" +
+        "<td>" + esc(log.notes) + "</td>" +
+        '<td><button type="button" class="delete" data-delete-sleep="' + log.id + '" title="Delete">✕</button></td></tr>';
+    }).join("") || '<tr><td colspan="5">No sleep logged yet.</td></tr>';
+  }
+
+  function formData(form) {
+    var data = {};
+    new FormData(form).forEach(function (value, key) { data[key] = value; });
+    return data;
+  }
+
+  $("#shift-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    try {
+      var shift = validateShift(formData(event.target));
+      shift.id = state.nextId++;
+      state.shifts.push(shift);
+      persist(); refresh();
+      showMessage("Shift added.");
+    } catch (err) { showMessage(err.message, true); }
+  });
+
+  $("#rotation-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    try {
+      var data = formData(event.target);
+      var generated = generateRotation(data.pattern, data.start_date, data.weeks);
+      if (event.target.replace_existing.checked) {
+        var from = generated[0].date, to = generated[generated.length - 1].date;
+        state.shifts = state.shifts.filter(function (s) { return s.date < from || s.date > to; });
+      }
+      generated.forEach(function (s) { s.id = state.nextId++; state.shifts.push(s); });
+      persist(); refresh();
+      showMessage("Generated " + generated.length + " shifts.");
+    } catch (err) { showMessage(err.message, true); }
+  });
+
+  $("#sleep-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    try {
+      var log = validateSleep(formData(event.target));
+      log.id = state.nextId++;
+      state.sleepLogs.push(log);
+      persist(); refresh();
+      showMessage("Sleep logged.");
+    } catch (err) { showMessage(err.message, true); }
+  });
+
+  document.addEventListener("click", function (event) {
+    var shiftId = event.target.dataset && event.target.dataset.deleteShift;
+    var sleepId = event.target.dataset && event.target.dataset.deleteSleep;
+    if (shiftId) state.shifts = state.shifts.filter(function (s) { return s.id !== +shiftId; });
+    if (sleepId) state.sleepLogs = state.sleepLogs.filter(function (l) { return l.id !== +sleepId; });
+    if (shiftId || sleepId) { persist(); refresh(); showMessage("Deleted."); }
+  });
+
+  function download(filename, text, type) {
+    var blob = new Blob([text], { type: type });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  $("#export-ics").addEventListener("click", function () {
+    download("shiftmate-shifts.ics", shiftsToICS(sortedShifts()), "text/calendar");
+    showMessage("Calendar file downloaded — import it into your calendar app.");
+  });
+  $("#export-csv").addEventListener("click", function () {
+    download("shiftmate-shifts.csv", shiftsToCSV(sortedShifts()), "text/csv");
+    showMessage("CSV downloaded.");
+  });
+
+  $("#reset-demo").addEventListener("click", function () {
+    try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    state = loadState(window.localStorage);
+    refresh();
+    showMessage("Demo data restored.");
+  });
+
+  document.querySelectorAll('input[type="date"]').forEach(function (el) { el.value = todayISO(); });
+  refresh();
+}
+
+/* Exported only for the Node-based logic checks; ignored in browsers. */
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    parsePattern: parsePattern, generateRotation: generateRotation,
+    validateShift: validateShift, validateSleep: validateSleep,
+    sleepDurationHours: sleepDurationHours, summariseSleep: summariseSleep,
+    dashboardStats: dashboardStats, shiftsToICS: shiftsToICS,
+    shiftsToCSV: shiftsToCSV, seedData: seedData, loadState: loadState
+  };
+}
+</script>
+</body>
+</html>
