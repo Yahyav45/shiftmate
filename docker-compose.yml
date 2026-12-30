@@ -1,0 +1,10 @@
+services:
+  shiftmate:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - shiftmate-data:/app/data
+
+volumes:
+  shiftmate-data:
