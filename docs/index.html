@@ -68,8 +68,8 @@ footer a{color:var(--accent)}
 
 <main>
   <div class="notice">
-    <span>🔒 Your data is stored only in this browser (localStorage) — nothing is uploaded anywhere. Demo data is loaded the first time so you can try it out.</span>
-    <button type="button" class="secondary" id="reset-demo">Reset demo data</button>
+    <span>🔒 Your data is stored only in this browser (localStorage) — nothing is uploaded anywhere.</span>
+    <button type="button" class="secondary" id="clear-data">Clear all data</button>
   </div>
 
   <section class="cards" aria-label="Statistics">
@@ -156,7 +156,7 @@ footer a{color:var(--accent)}
    Same behaviour as the Python app in this repo, but all data lives in
    localStorage on the visitor's own device. No server, no account. */
 
-var STORAGE_KEY = "shiftmate-v1";
+var STORAGE_KEY = "shiftmate-v2";
 var SHIFT_TYPES = ["morning", "evening", "night", "off"];
 var DEFAULT_TIMES = {
   morning: ["06:00", "14:00"],
@@ -365,24 +365,6 @@ function shiftsToCSV(shifts) {
   return rows.map(function (r) { return r.map(csvCell).join(","); }).join("\r\n") + "\r\n";
 }
 
-/* ------------------------------------------------------------ demo / seed */
-function seedData(today) {
-  today = today || todayISO();
-  var shifts = generateRotation("2M-2E-2N-2Off", addDays(today, -3), 4);
-  var durations = [7.5, 7.0, 6.0, 5.5, 8.0, 7.25, 6.5];
-  var sleepLogs = durations.map(function (hours, i) {
-    var daysAgo = durations.length - 1 - i;
-    var wake = parseISODate(addDays(today, -daysAgo));
-    wake.setHours(7, 0, 0, 0);
-    var fellAsleep = new Date(wake.getTime() - hours * 3600000);
-    function localDT(d) {
-      return toISODate(d) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
-    }
-    return { start_datetime: localDT(fellAsleep), end_datetime: localDT(wake), notes: "Demo data" };
-  });
-  return { shifts: shifts, sleepLogs: sleepLogs };
-}
-
 /* --------------------------------------------------------------- storage */
 function loadState(storage) {
   try {
@@ -391,13 +373,10 @@ function loadState(storage) {
       var parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.shifts) && Array.isArray(parsed.sleepLogs)) return parsed;
     }
-  } catch (e) { /* corrupted storage falls through to a fresh seed */ }
-  var seeded = seedData();
-  seeded.nextId = 1;
-  seeded.shifts.forEach(function (s) { s.id = seeded.nextId++; });
-  seeded.sleepLogs.forEach(function (l) { l.id = seeded.nextId++; });
-  saveState(storage, seeded);
-  return seeded;
+  } catch (e) { /* corrupted storage falls through to an empty state */ }
+  var empty = { shifts: [], sleepLogs: [], nextId: 1 };
+  saveState(storage, empty);
+  return empty;
 }
 function saveState(storage, state) {
   try { storage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* private mode etc. */ }
@@ -528,11 +507,12 @@ if (typeof document !== "undefined") {
     showMessage("CSV downloaded.");
   });
 
-  $("#reset-demo").addEventListener("click", function () {
+  $("#clear-data").addEventListener("click", function () {
+    if (!window.confirm("Delete all your shifts and sleep logs from this browser?")) return;
     try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) {}
     state = loadState(window.localStorage);
     refresh();
-    showMessage("Demo data restored.");
+    showMessage("All data cleared.");
   });
 
   document.querySelectorAll('input[type="date"]').forEach(function (el) { el.value = todayISO(); });
@@ -546,7 +526,7 @@ if (typeof module !== "undefined" && module.exports) {
     validateShift: validateShift, validateSleep: validateSleep,
     sleepDurationHours: sleepDurationHours, summariseSleep: summariseSleep,
     dashboardStats: dashboardStats, shiftsToICS: shiftsToICS,
-    shiftsToCSV: shiftsToCSV, seedData: seedData, loadState: loadState
+    shiftsToCSV: shiftsToCSV, loadState: loadState
   };
 }
 </script>
