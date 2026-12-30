@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShiftMate — Shift Planner &amp; Sleep Tracker</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>🌙 ShiftMate</h1>
+    <p>Rotational shift planner + sleep tracker for people who work nights.</p>
+  </header>
+
+  <main>
+    <section class="cards" id="stats" aria-label="Statistics">
+      <div class="card"><span class="label">Next shift</span><strong id="stat-next">—</strong></div>
+      <div class="card"><span class="label">Night shifts this month</span><strong id="stat-nights">—</strong></div>
+      <div class="card"><span class="label">Avg sleep (7 days)</span><strong id="stat-sleep">—</strong></div>
+      <div class="card"><span class="label">Sleep debt (vs 8h)</span><strong id="stat-debt">—</strong></div>
+      <div class="card wide"><span class="label">This month by type</span><strong id="stat-counts">—</strong></div>
+    </section>
+
+    <p id="message" role="status"></p>
+
+    <section class="grid">
+      <form id="shift-form" class="panel">
+        <h2>Add a shift</h2>
+        <label>Date <input type="date" name="date" required></label>
+        <label>Type
+          <select name="shift_type">
+            <option value="morning">Morning (06:00–14:00)</option>
+            <option value="evening">Evening (14:00–22:00)</option>
+            <option value="night">Night (22:00–06:00)</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+        <label>Start <input type="time" name="start_time"></label>
+        <label>End <input type="time" name="end_time"></label>
+        <label>Notes <input type="text" name="notes" maxlength="500" placeholder="Optional"></label>
+        <button type="submit">Add shift</button>
+      </form>
+
+      <form id="rotation-form" class="panel">
+        <h2>Generate rotation</h2>
+        <label>Pattern <input type="text" name="pattern" value="2M-2E-2N-2Off" required></label>
+        <label>Start date <input type="date" name="start_date" required></label>
+        <label>Weeks <input type="number" name="weeks" value="4" min="1" max="52" required></label>
+        <label class="check"><input type="checkbox" name="replace_existing"> Replace shifts in range</label>
+        <button type="submit">Generate</button>
+        <p class="hint">M = morning, E = evening, N = night, Off = day off.</p>
+      </form>
+
+      <form id="sleep-form" class="panel">
+        <h2>Log sleep</h2>
+        <label>Fell asleep <input type="datetime-local" name="start_datetime" required></label>
+        <label>Woke up <input type="datetime-local" name="end_datetime" required></label>
+        <label>Notes <input type="text" name="notes" maxlength="500" placeholder="Optional"></label>
+        <button type="submit">Log sleep</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="row">
+        <h2>Shifts</h2>
+        <div>
+          <a class="button" href="/api/export/ics">Export .ics</a>
+          <a class="button" href="/api/export/csv">Export CSV</a>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Type</th><th>Time</th><th>Notes</th><th></th></tr></thead>
+          <tbody id="shifts-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Recent sleep</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Fell asleep</th><th>Woke up</th><th>Duration</th><th>Notes</th><th></th></tr></thead>
+          <tbody id="sleep-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>ShiftMate · Python standard library only · MIT</footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>
