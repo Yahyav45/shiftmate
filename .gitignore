@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ShiftMate data
+*.db
+*.sqlite3
+
+# Tooling / OS
+.pytest_cache/
+.coverage
+.DS_Store
+.idea/
+.vscode/
