@@ -1,0 +1,2 @@
+# ShiftMate uses only the Python 3 standard library.
+# There are intentionally no third-party dependencies to install.
